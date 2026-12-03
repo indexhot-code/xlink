@@ -48,3 +48,60 @@ func (s *Service) SaveLastDirs(ctx context.Context, in LastDirs) error {
 	s.lastDirs = in
 	return nil
 }
+
+// hostTuple 按 sessionID 解析出 主机+端口+用户（端口空缺补默认 22）。
+func (s *Service) hostTuple(sessionID string) (host, port, user string, ok bool) {
+	if s.db == nil {
+		return "", "", "", false
+	}
+	hostID := s.term.HostIDOf(sessionID)
+	if hostID == 0 {
+		return "", "", "", false
+	}
+	if err := s.db.QueryRow(`SELECT host, port, user FROM hosts WHERE id=?`, hostID).
+		Scan(&host, &port, &user); err != nil {
+		return "", "", "", false
+	}
+	if port == "" {
+		port = "22"
+	}
+	return host, port, user, true
+}
+
+// recordRemoteDir 成功浏览目录后按 主机+端口+用户 记录最后所在目录（尽力而为，失败不影响导航）。
+func (s *Service) recordRemoteDir(sessionID, path string) {
+	host, port, user, ok := s.hostTuple(sessionID)
+	if !ok {
+		return
+	}
+	_, _ = s.db.Exec(`INSERT INTO sftp_last_dir(host, port, user, dir) VALUES(?,?,?,?)
+		 ON CONFLICT(host, port, user) DO UPDATE SET dir=excluded.dir`, host, port, user, path)
+}
+
+// RemoteStartDir 返回远端初始目录：优先该主机上次所在目录（校验仍存在且为目录），
+// 无记录或已失效则静默回退主目录。
+func (s *Service) RemoteStartDir(ctx context.Context, sessionID string) (string, error) {
+	sc, closeFn, err := s.sftpClient(sessionID)
+	if err != nil {
+		return "", err
+	}
+	defer closeFn()
+
+	home, err := sc.Getwd()
+	if err != nil {
+		return "", err
+	}
+	host, port, user, ok := s.hostTuple(sessionID)
+	if !ok {
+		return home, nil
+	}
+	var last string
+	if err := s.db.QueryRow(`SELECT dir FROM sftp_last_dir WHERE host=? AND port=? AND user=?`,
+		host, port, user).Scan(&last); err != nil || last == "" {
+		return home, nil
+	}
+	if fi, err := sc.Stat(last); err == nil && fi.IsDir() {
+		return last, nil
+	}
+	return home, nil
+}

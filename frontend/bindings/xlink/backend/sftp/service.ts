@@ -147,6 +147,14 @@ export function RemoteRename(sessionID: string, oldPath: string, newName: string
     return $Call.ByID(1731820717, sessionID, oldPath, newName);
 }
 
+/**
+ * RemoteStartDir 返回远端初始目录：优先该主机上次所在目录（校验仍存在且为目录），
+ * 无记录或已失效则静默回退主目录。
+ */
+export function RemoteStartDir(sessionID: string): $CancellablePromise<string> {
+    return $Call.ByID(1339432300, sessionID);
+}
+
 export function Resume(id: number): $CancellablePromise<void> {
     return $Call.ByID(3250995094, id);
 }

@@ -342,6 +342,8 @@ func (s *Service) ListDir(ctx context.Context, sessionID, path string) ([]Remote
 		}
 		return out[i].Name < out[j].Name
 	})
+	// 浏览成功即记录最后所在目录（多标签并发时最后写入为准）
+	s.recordRemoteDir(sessionID, path)
 	return out, nil
 }
 
