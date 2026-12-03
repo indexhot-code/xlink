@@ -56,6 +56,14 @@ var migrations = []string{
 		key   TEXT PRIMARY KEY,
 		value TEXT NOT NULL
 	)`,
+	// SFTP 远端最后所在目录：按 主机+端口+用户 记忆（不用 host_id，主机删除重建后记忆不丢）。
+	`CREATE TABLE IF NOT EXISTS sftp_last_dir (
+		host TEXT NOT NULL,
+		port TEXT NOT NULL,
+		user TEXT NOT NULL,
+		dir  TEXT NOT NULL,
+		PRIMARY KEY(host, port, user)
+	)`,
 }
 
 // Migrate 依次执行未应用的迁移。已用 user_version 记录进度。

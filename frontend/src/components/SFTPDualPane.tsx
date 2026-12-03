@@ -220,7 +220,10 @@ export default function SFTPDualPane({ sessionId, tabKey }: { sessionId: string;
       let ld: { local?: string; remote?: string } = {};
       try { ld = (await SftpService.GetLastDirs()) as never; } catch { /* 忽略 */ }
       loadLocal(ld.local || pane.localPath);
-      loadRemote(ld.remote || pane.remotePath);
+      // 远端初始目录：优先本主机上次所在目录（无记录或目录失效时后端自动回退主目录）
+      let start = "";
+      try { start = (await SftpService.RemoteStartDir(sessionId)) as never; } catch { /* 忽略 */ }
+      loadRemote(start || pane.remotePath);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
