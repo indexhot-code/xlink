@@ -19,6 +19,13 @@ export function Cancel(id: number): $CancellablePromise<void> {
 }
 
 /**
+ * ClearAll 取消所有未完成任务并清空传输队列（内存 + DB）。
+ */
+export function ClearAll(): $CancellablePromise<void> {
+    return $Call.ByID(2941763125);
+}
+
+/**
  * Enqueue 入队文件或目录（目录递归展开为逐文件任务）。返回创建的任务 ID。
  */
 export function Enqueue(dir: $models.Direction, sessionID: string, localPath: string, remotePath: string): $CancellablePromise<number[] | null> {

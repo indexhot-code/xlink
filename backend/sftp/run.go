@@ -160,6 +160,33 @@ func (e *engine) Resume(ctx context.Context, id int64) error {
 	return nil
 }
 
+// ClearAll 取消所有未完成任务并清空队列（内存 + DB）。
+// 先快照并清空 map，再等 worker 退出（避免删行后才回写状态），
+// 最后按 id 删行：清除期间新入队的任务不受影响。
+func (e *engine) ClearAll() error {
+	e.mu.Lock()
+	js := make([]*job, 0, len(e.jobs))
+	for _, j := range e.jobs {
+		js = append(js, j)
+	}
+	e.jobs = make(map[int64]*job)
+	e.mu.Unlock()
+	for _, j := range js {
+		select {
+		case <-j.doneCh:
+		default:
+			close(j.cancelCh)
+			<-j.doneCh
+		}
+	}
+	for _, j := range js {
+		if _, err := e.db.Exec(`DELETE FROM sftp_queue WHERE id=?`, j.id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // jobLocked 取任务（不复制）。
 func (e *engine) jobLocked(id int64) *job {
 	e.mu.Lock()

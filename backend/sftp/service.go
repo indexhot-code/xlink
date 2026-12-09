@@ -502,8 +502,11 @@ func (s *Service) resumeChecked(ctx context.Context, id int64) error {
 }
 
 func (s *Service) Resume(ctx context.Context, id int64) error { return s.resumeChecked(ctx, id) }
-func (s *Service) Cancel(ctx context.Context, id int64) error { return s.eng.Cancel(id) }
-func (s *Service) Retry(ctx context.Context, id int64) error  { return s.resumeChecked(ctx, id) }
+func (s *Service) Cancel(ctx context.Context, id int64) error  { return s.eng.Cancel(id) }
+func (s *Service) Retry(ctx context.Context, id int64) error   { return s.resumeChecked(ctx, id) }
+
+// ClearAll 取消所有未完成任务并清空传输队列（内存 + DB）。
+func (s *Service) ClearAll(ctx context.Context) error { return s.eng.ClearAll() }
 
 // OnSessionClosed 标记某会话的运行中任务为 error（连接断开时由终端侧调用）。
 func (s *Service) OnSessionClosed(sessionID string) {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as SftpService from "../../bindings/xlink/backend/sftp/service.js";
+import ConfirmDialog from "./ConfirmDialog";
 
 type Transfer = { id: number; direction: number; localPath: string; remotePath: string; size: number; transferred: number; state: string; error: string };
 
@@ -11,6 +12,7 @@ const W_KEY = "xlink.queueWidth";
  *  左缘拖拽条可调整队列面板宽度（持久化）。 */
 export default function TransferQueue() {
   const [list, setList] = useState<Transfer[]>([]);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [width, setWidth] = useState(() => {
     const w = Number(localStorage.getItem(W_KEY));
     return w >= MIN_W && w <= MAX_W ? w : 300;
@@ -94,7 +96,24 @@ export default function TransferQueue() {
     <>
       <div className="queue-resizer" title="拖动调整宽度" onMouseDown={onResizerDown} />
       <div className="transfer-queue" style={{ width, flexShrink: 0 }}>
-        <div className="queue-head">传输队列</div>
+        <div className="queue-head">
+          传输队列
+          <button className="queue-clear" onClick={() => setConfirmClear(true)}>
+            全部清除
+          </button>
+        </div>
+        {confirmClear && (
+          <ConfirmDialog
+            title="全部清除"
+            message="将取消未完成的任务并清空传输队列记录，确定继续？"
+            confirmText="清除"
+            onConfirm={async () => {
+              await act(SftpService.ClearAll());
+              setConfirmClear(false);
+            }}
+            onCancel={() => setConfirmClear(false)}
+          />
+        )}
         <ul ref={listRef} onScroll={onListScroll}>
           {list.map((t) => {
             const pct = t.size > 0 ? Math.min(100, Math.round((t.transferred / t.size) * 100)) : 0;
